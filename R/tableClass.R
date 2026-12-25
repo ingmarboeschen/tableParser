@@ -22,6 +22,8 @@ tableClass<-function(x,legend=NULL){
   
   # remove minus at beginning
   x<-gsub("^-","",x)
+  # keep R-squared marker identifiable when superscripts are removed
+  x<-gsub("R *\\^ *2|R\u00b2","R2",x)
   # remove hight anything
   x<-gsub("\\^.*","",x)
   
@@ -33,7 +35,7 @@ tableClass<-function(x,legend=NULL){
   if(nrow(m)==1&ncol(m)==1) return("vector")
   
   # if has many cells (>20%) with many characters (>150), return text
-  nCells<-nrow(m)*ncol(x)
+  nCells<-nrow(m)*ncol(m)
   
   if(sum(unlist(lapply(m,nchar))>150,na.rm=TRUE)/nCells>.2) return("text")
 
@@ -53,12 +55,11 @@ tableClass<-function(x,legend=NULL){
   }
   
   # remove grouping lines
-  m<-m[!rowSums(matrix(grepl("^$",m),ncol=ncol(m)))==(ncol(m)-1),]
+  m<-m[!rowSums(matrix(grepl("^$",m),ncol=ncol(m)))==(ncol(m)-1),,drop=FALSE]
   if(length(m)==0) return("tabled results")
-  if(!is.matrix(m)) m<- as.matrix(m)
-  m<-m[rowSums(m==m[,1])!=ncol(m),]
+  m<-m[rowSums(m==m[,1])!=ncol(m),,drop=FALSE]
   if(length(m)==0) return("tabled results")
-  if(!is.matrix(m)) m<- as.matrix(m)
+  if(nrow(m)==1|ncol(m)==1) return("vector")
   
   
   ###################################
@@ -71,26 +72,28 @@ tableClass<-function(x,legend=NULL){
     ){
 
   if(ncol(m)>2&nrow(m)>2){
+  # work on a local copy so that later checks still see the original content
+  mc<-m
   # remove p-values/stars behind numbers
-  m<-gsub("([0-9])[,;]* p[<=>][<=>]*[\\.0-9][\\.0-9]*","\\1",m)
-  m<-gsub("([0-9])\\^[A-z[:punct:]]*","\\1",m)
-  m<-gsub("([0-9])[\\*+]*","\\1",m)
+  mc<-gsub("([0-9])[,;]* p[<=>][<=>]*[\\.0-9][\\.0-9]*","\\1",mc)
+  mc<-gsub("([0-9])\\^[A-z[:punct:]]*","\\1",mc)
+  mc<-gsub("([0-9])[\\*+]*","\\1",mc)
   # remove numbers in brackets behind numbers
-  m<-gsub("([0-9])[,;]* \\([-\\.0-9][\\.0-9]*\\)","\\1",m)
+  mc<-gsub("([0-9])[,;]* \\([-\\.0-9][\\.0-9]*\\)","\\1",mc)
   # remove everything behind numbers
-  m<-gsub("([0-9])[,;]* .*","\\1",m)
+  mc<-gsub("([0-9])[,;]* .*","\\1",mc)
   # remove n.s. from inner matrix
-  m[-1,-1]<-gsub("^[Nn]\\.*[Ss]\\.*$","",m[-1,-1])
+  mc[-1,-1]<-gsub("^[Nn]\\.*[Ss]\\.*$","",mc[-1,-1])
   
   # check 1: all numeric fields have values [-1; 1] and "Correlation" is in legend
-  cors<-matrix(suppressWarnings(as.numeric(gsub("[^0-9\\.-]","",m[-1,-1]))),ncol=ncol(m)-1)
-  empty<-matrix(gsub("[[:punct:]]","",m[-1,-1])=="",ncol=ncol(m)-1)
+  cors<-matrix(suppressWarnings(as.numeric(gsub("[^0-9\\.-]","",mc[-1,-1]))),ncol=ncol(mc)-1)
+  empty<-matrix(gsub("[[:punct:]]","",mc[-1,-1])=="",ncol=ncol(mc)-1)
   
   # set rows/cols with mean/sd/alpha/... to NA
-  cors[grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SDs*$|^[Ll]oadings*$",m[-1,1]),]<-NA
-  cors[,grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD|^[Ll]oadings*$$",m[1,-1])]<-NA
-  empty[grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD$|^[Ll]oadings*$",m[-1,1]),]<-TRUE
-  empty[,grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD$|^[Ll]oadings*$",m[1,-1])]<-TRUE
+  cors[grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SDs*$|^[Ll]oadings*$",mc[-1,1]),]<-NA
+  cors[,grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD|^[Ll]oadings*$",mc[1,-1])]<-NA
+  empty[grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD$|^[Ll]oadings*$",mc[-1,1]),]<-TRUE
+  empty[,grep("^ICC|^[Mm]ed*i*an$|^AVE$|^M$|Cronbach|\u03b1|[aA]lpha|[Ss]tandard [Dd]eviation|^SD$|^[Ll]oadings*$",mc[1,-1])]<-TRUE
   
   # prepare removal matrix of correlations
   cors <- cors<=1&cors>=-1
@@ -103,19 +106,19 @@ tableClass<-function(x,legend=NULL){
     # but no model/beta in legend
     length(grep("[Mm]odel|[Bb]eta",legend))==0
   # is there no p/d/beta/R^2 value in matrix?
-  t3<-length(grep("[Ii]ntercept|^[PpdDBb]$| [PpdDBb]$| [Pp][- ]value|^[Pp][- ]value|[0-9][- ]*%[- ]*[Cc][oIi]|R\\^*2|eta\\^*2$|[Mm]odel [1-9]",m))==0 &
+  t3<-length(grep("[Ii]ntercept|^[PpdDBb]$| [PpdDBb]$| [Pp][- ]value|^[Pp][- ]value|[0-9][- ]*%[- ]*[Cc][oIi]|R\\^*2|eta\\^*2$|[Mm]odel [1-9]",mc))==0 &
     # nor "number (number)"
-    sum(grepl("[0-9] *\\(-*[0-9][\\.0-9]*\\)",m[-1,-1]))==0 &
-    sum(grepl("[0-9] *\\(-*[\\.][0-9]*\\)",m[-1,-1]))==0
+    sum(grepl("[0-9] *\\(-*[0-9][\\.0-9]*\\)",mc[-1,-1]))==0 &
+    sum(grepl("[0-9] *\\(-*[\\.][0-9]*\\)",mc[-1,-1]))==0
     
   # check if matrix has at not more than 3 times as many rows as columns and vice versa
   t4<-TRUE #(nrow(m)/ncol(m))<3 & (nrow(m)/ncol(m))>.33
   # first column has no digit number starting with 0 
-  t5<-length(grep("^0\\.[0-9]",m[,1]))==0
+  t5<-length(grep("^0\\.[0-9]",mc[,1]))==0
   # exclude cases with first column only numbers but no 1 nor 2
   t6<-TRUE
-  if(length(grep("^[0-9][0-9\\.]*$|^$",m[-1,1]))==(nrow(m)-1))
-    t6<-(length(grep("^1\\.*[^0-9]*$",m[-1,1]))>0|length(grep("^2\\.*[^0-9]*$",m[-1,1]))>0)
+  if(length(grep("^[0-9][0-9\\.]*$|^$",mc[-1,1]))==(nrow(mc)-1))
+    t6<-(length(grep("^1\\.*[^0-9]*$",mc[-1,1]))>0|length(grep("^2\\.*[^0-9]*$",mc[-1,1]))>0)
   
   if(t1&t2&t3&t4&t5&t6){
     class<-"correlation"
@@ -129,7 +132,7 @@ tableClass<-function(x,legend=NULL){
     # in lines that are correlations
   r<-rowSums(cors)>0
   cols<-colSums(cors)>0
-  empty<-gsub("\\([0-9\\.-][0-9\\.\\[:punct::]]*\\)","",m[r,cols])==""
+  empty<-gsub("\\([0-9\\.-][0-9\\.[:punct:]]*\\)","",m[-1,-1][r,cols])==""
   
   # number of empty cells per row
   if(is.matrix(empty)){  
@@ -145,7 +148,7 @@ tableClass<-function(x,legend=NULL){
     #block<-empty%*%t(empty)
     ## must be better done!!!
     block<-((empty)%*%t(empty))%*%(empty)
-    nums<-suppressWarnings(as.numeric(gsub("[^0-9\\.-]","",m[r,cols][block>0])))
+    nums<-suppressWarnings(as.numeric(gsub("[^0-9\\.-]","",m[-1,-1][r,cols][block>0])))
     nums<-nums[!is.na(nums)]
     hasCor<-sum(nums>=-1&nums<=1)>.9*length(nums)
     # is there no p/d/beta/R^2 value in matrix?
@@ -212,8 +215,8 @@ tableClass<-function(x,legend=NULL){
   # model and multi-model
   if(nrow(m)>2 &
      # has R^2|F|etc
-     (length(grep("^R\\^*2|R\\^*2$|[^A-z]R\\^*2|R[- ][Ss]q|^F$|^AIC|^BIC|Aikaike|[Ii]nformation [Cr]iter",m[-1:-2,1]))>0 | 
-      length(grep("^R\\^*2|R\\^*2$|[^A-z]R\\^*2|R[- ][Ss]q|^F$|^AIC|^BIC|Aikaike|[Ii]nformation [Cr]iter",m[1,-1:-2]))>0 
+     (length(grep("^R\\^*2|R\\^*2$|[^A-z]R\\^*2|R[- ][Ss]q|^F$|^AIC|^BIC|Aikaike|[Ii]nformation [Cr]iter",m[-1,1]))>0 | 
+      length(grep("^R\\^*2|R\\^*2$|[^A-z]R\\^*2|R[- ][Ss]q|^F$|^AIC|^BIC|Aikaike|[Ii]nformation [Cr]iter",m[1,-1]))>0 
       ) & 
     # has Regression/Model in legend or header?
     (length(grep("[Rr]egression|[Mm]odel",legend))>0|length(grep("[Rr]egression|[Mm]odel",m))>0)
@@ -223,13 +226,12 @@ tableClass<-function(x,legend=NULL){
   
   if(class=="model with model statistics"){
     ind<-grep("^R\\^*2|R\\^*2$|[^A-z]R\\^*2|R[- ][Ss]q|^F$|^AIC|^BIC|Aikaike|[Ii]nformation [Cr]iter",m[,1])
-    if( 
-     # has more than 1 R^2
-     length(grep("[\\.0]*[0-9]",m[ind[1],]))>1|
-     length(grep("[\\.0]*[0-9]",m[ind[2],]))>1
-     ){
-    class<-"multi-model with model statistics"
-  }}
+    if(length(ind)>0){
+      # has more than 1 R^2/model value
+      hasMulti<-any(vapply(ind,function(k) length(grep("[\\.0]*[0-9]",m[k,-1]))>1,logical(1)))
+      if(hasMulti) class<-"multi-model with model statistics"
+    }
+  }
   
   return(class)
 }

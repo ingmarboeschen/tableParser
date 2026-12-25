@@ -694,7 +694,7 @@ extractCorrelations<-function(x,
   # paste first and second column, if first column has enumeration only and all cells in second column start with letters
   col1<-m[,1]
   if(length(col1)>1&
-     sum(gsub("[0-9\\[:punct:]]","",col1[-1])=="",na.rm=TRUE) == length(col1[-1]) &
+     sum(gsub("[0-9[:punct:]]","",col1[-1])=="",na.rm=TRUE) == length(col1[-1]) &
      sum(grepl("^[A-z]",m[-1,2])) == length(col1[-1])
      ){
     col2<-m[,2]
@@ -1018,7 +1018,7 @@ extractMatrix<-function(x,
   # paste first and second column, if first column has enumeration only and all cells in second column start with letters
   col1<-m[,1]
   if(length(col1)>1&
-     sum(gsub("[0-9\\[:punct:]]","",col1[-1])=="",na.rm=TRUE) == length(col1[-1]) &
+     sum(gsub("[0-9[:punct:]]","",col1[-1])=="",na.rm=TRUE) == length(col1[-1]) &
      sum(grepl("^[A-z]",m[-1,2])) == length(col1[-1])
   ){
     col2<-m[,2]
